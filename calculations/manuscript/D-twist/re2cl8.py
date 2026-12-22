@@ -1,4 +1,6 @@
-"""Re2Cl8(2-), def2-TZVP with the Re ECP. python re2cl8.py {opt|dft ANGLE|cas {forward|reverse}}"""
+"""Re2Cl8(2-), def2-TZVP with the Re ECP. python re2cl8.py {opt|dft ANGLE|cas {forward|reverse} [POINTS]}
+
+The CASSCF scan resumes from its JSON and the orbitals of the last angle."""
 import json
 import sys
 import time
@@ -30,8 +32,11 @@ def geometry():
     return json.loads((ROOT / "D-twist" / "re2cl8-geometry.json").read_text())["parameters"]
 
 
-def active_guess(mf):
-    """Four occupied and four virtual orbitals with maximal Re 5d(z2, xz, yz, xy) weight."""
+def active_guess(mf, twist):
+    """Four occupied and four virtual orbitals with maximal Re 5d(z2, xz, yz, xy) weight.
+
+    On the second Re the xy function follows its ligands, which are rotated by twist (degrees).
+    """
     mol = mf.mol
     S = mol.intor("int1e_ovlp")
     ref = mol.copy()
@@ -54,6 +59,12 @@ def active_guess(mf):
             w, v = eigh(p, ss)
             t = np.zeros(mol.nao)
             t[idx] = v[:, -1]
+            if m == "xy" and atom == 1:
+                # xy in the rotated frame: cos(2t) xy - sin(2t) (x2-y2); same radial part.
+                partner = [i for i in full if labels[i][0] == atom and labels[i][3] == "x2-y2"]
+                angle = 2 * np.deg2rad(twist)
+                t[idx] = np.cos(angle) * v[:, -1]
+                t[partner] = -np.sin(angle) * v[:, -1]
             targets.append(t)
     T = np.array(targets).T
     b = s @ T
@@ -93,8 +104,15 @@ if __name__ == "__main__":
             energy=mf.e_tot, bonds=analyze_occupied(mol, mf.mo_coeff[:, mf.mo_occ > 0], [(0, 1)], grids=("GRID", "FINE"))))
     else:
         angles = np.arange(0, 45.1, 7.5)
+        direction = sys.argv[2]
+        name = f"re2cl8-cas-{direction}"
+        path, orbitals = ROOT / "D-twist" / f"{name}.json", ROOT / "D-twist" / f"{name}.npy"
         rows, previous = [], None
-        for twist in angles if sys.argv[2] == "forward" else angles[::-1]:
+        if path.exists() and orbitals.exists():
+            rows = json.loads(path.read_text())
+            previous = (molecule(*geometry(), rows[-1]["angle"]), np.load(orbitals))
+        todo = list(angles if direction == "forward" else angles[::-1])[len(rows):]
+        for twist in todo[:int(sys.argv[3]) if len(sys.argv) > 3 else None]:
             t = time.time()
             mol = molecule(*geometry(), twist)
             from pyscf import scf
@@ -105,15 +123,18 @@ if __name__ == "__main__":
             if not mf.converged:
                 mf = mf.newton().run()
             log.info("RHF converged %s E %.8f", mf.converged, mf.e_tot)
-            mo = active_guess(mf)
-            if previous is not None:
+            if previous is None:
+                mo = active_guess(mf, twist)
+            else:
                 mo = mcscf.project_init_guess(mcscf.CASSCF(mf, 8, 8), previous[1], prev_mol=previous[0],
                                               priority="active", use_hf_core=False)
             mc = mcscf.CASSCF(mf, 8, 8)
             mc.fcisolver = fci.direct_spin0.FCI(mol)
             mc.conv_tol, mc.conv_tol_grad, mc.max_cycle_macro = 1e-8, 1e-4, 150
+            mc.verbose = 4
             mc.kernel(mo)
             assert mc.converged
+            log.info("CASSCF converged after %.0f s", time.time() - t)
             previous = (mol, mc.mo_coeff)
             act = mc.mo_coeff[:, mc.ncore:mc.ncore + 8]
             g1, g2 = mc.fcisolver.make_rdm12(mc.ci, 8, mc.nelecas)
@@ -137,4 +158,5 @@ if __name__ == "__main__":
                 assert abs(bo.analyze()["sum_error"]) < 1e-8
             log.info("%.1f E %.8f\nB1\n%s\nB2\n%s (%.0f s)", twist, mc.e_tot, row["b1"], row["b2"], time.time() - t)
             rows.append(row)
-            save("D-twist", f"re2cl8-cas-{sys.argv[2]}", rows)
+            np.save(orbitals, mc.mo_coeff)
+            save("D-twist", name, rows)
