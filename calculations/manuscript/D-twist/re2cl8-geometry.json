@@ -1,0 +1,10 @@
+{
+ "parameters": [
+  2.1824149138719755,
+  2.341057191091739,
+  104.63924344048151
+ ],
+ "energy": -3837.583748875804,
+ "message": "Optimization terminated successfully.",
+ "note": "Re-Re, Re-Cl (Angstrom), Re-Re-Cl (deg); eclipsed D4h"
+}
