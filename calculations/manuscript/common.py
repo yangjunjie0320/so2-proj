@@ -84,7 +84,7 @@ def analyze_occupied(mol, C, pairs, grids=("GRID",)):
     for A, B in pairs:
         for label in grids:
             t = time.time()
-            W = realspace_channel_weights(lambda p: mol.eval_gto("GTOval_sph", p) @ C, mol.atom_coords(),
+            W = realspace_channel_weights(lambda p: mol.eval_gto("GTOval", p) @ C, mol.atom_coords(),
                                           atomic_numbers(mol), A, B, cell="full",
                                           **dict(GRID=GRID, FINE=FINE)[label])
             M = channel_matrices(*W["full"], P)[0]

@@ -71,6 +71,12 @@ def twist():
     return rows
 
 
+def reaction():
+    points = sorted((r for p in (ROOT / "E-reaction").glob("irc-*.json") for r in load(p)), key=lambda r: r["s"])
+    return [dict(index=r["index"], s=r["s"], energy=r["energy"], gaussian=r["gaussian"], bond=k, A=b["A"], B=b["B"],
+                 **entries(b["b1"])) for r in points for k, b in r["bonds"].items()]
+
+
 def plane_wave():
     return [dict(calculation=p.stem, energy=d["energy"], **entries(d["b1"]))
             for p in sorted((ROOT / "B-basis").glob("*-pbe*.json")) for d in [load(p)]]
@@ -84,3 +90,4 @@ if __name__ == "__main__":
     write("B-basis/plane-wave", plane_wave())
     write("C-bent/one-electron", one_electron("C-bent"))
     write("D-twist/scans", twist())
+    write("E-reaction/irc", reaction())
