@@ -83,7 +83,7 @@ def check_cylinder(coords, A, B, lengths, pad):
     lower = origin + np.minimum(zmin * axis, zmax * axis) - radial_extent
     upper = origin + np.maximum(zmin * axis, zmax * axis) + radial_extent
     if np.any(lower < -1e-10) or np.any(upper > lengths + 1e-10):
-        raise ValueError("The integration cylinder extends outside the GPAW cell; "
+        raise ValueError("The integration cylinder extends outside the periodic cell; "
                          "use a larger vacuum box or reduce pad after checking convergence")
     return lower, upper
 

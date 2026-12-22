@@ -8,6 +8,15 @@ from .density import orthogonalize_dm1, prepare_dm2
 from .realspace import realspace_channel_weights
 
 
+def atomic_numbers(mol):
+    """Atomic numbers of the elements, unaffected by an ECP or pseudopotential.
+
+    ``mol.atom_charges()`` returns effective core charges in those cases, which
+    would select the Bragg radius of a different element in the Becke weights.
+    """
+    return np.array([gto.charge(mol.atom_symbol(i)) for i in range(mol.natm)], dtype=int)
+
+
 class BondOrderForPySCF(BaseBondOrder):
     """Analyze real spin-summed AO densities belonging to a PySCF Mole.
 
@@ -23,11 +32,11 @@ class BondOrderForPySCF(BaseBondOrder):
             raise ValueError("Build the PySCF molecule before creating BondOrder")
         self.mol = mol
         super().__init__(mol, A, B, coords=mol.atom_coords(),
-                         charges=mol.atom_charges(), **parameters)
+                         charges=atomic_numbers(mol), **parameters)
 
     def _prepare_geometry(self):
         self.coords = self.mol.atom_coords()
-        self.charges = self.mol.atom_charges()
+        self.charges = atomic_numbers(self.mol)
         self._validate_parameters()
         if self.mol.spin != 0:
             raise NotImplementedError("Only spin-unpolarized molecular densities are supported")
