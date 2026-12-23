@@ -77,6 +77,18 @@ def reaction():
                  **entries(b["b1"])) for r in points for k, b in r["bonds"].items()]
 
 
+def partitions():
+    rows = []
+    for path in sorted((ROOT / "F-partition").glob("*-cc-pv*.json")):
+        d = load(path)
+        for k, v in d["partitions"].items():
+            for q in ("b1", "b2"):
+                if q in v:
+                    rows.append(dict(name=d["name"], method=d["method"], basis=d["basis"], fine=path.stem.endswith("-fine"),
+                                     A=d["A"], B=d["B"], partition=k, quantity=q, **entries(v[q])))
+    return rows
+
+
 def plane_wave():
     return [dict(calculation=p.stem, energy=d["energy"], **entries(d["b1"]))
             for p in sorted((ROOT / "B-basis").glob("*-pbe*.json")) for d in [load(p)]]
@@ -91,3 +103,4 @@ if __name__ == "__main__":
     write("C-bent/one-electron", one_electron("C-bent"))
     write("D-twist/scans", twist())
     write("E-reaction/irc", reaction())
+    write("F-partition/partitions", partitions())
