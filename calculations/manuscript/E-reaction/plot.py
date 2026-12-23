@@ -4,20 +4,15 @@ import logging
 import sys
 from pathlib import Path
 
-import matplotlib
 import numpy as np
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-
 HERE = Path(__file__).resolve().parent
-INK, MUTED = "#191919", "#666666"
-SERIES = [("total", INK, "-"), (r"$(0,0)$", "#257de0", "-"), (r"$(1,1)$", "#f47230", "-"),
-          (r"$(0,1)+(1,0)$", "#00b894", "-")]
-MARK = ["o", "s", "^", "D"]
-PANELS = [("forming-CH2", r"(a) forming, C1–C$_\beta$"), ("diene-56", "(b) diene, C1–C2"),
-          ("diene-45", "(c) diene, C2–C3"), ("forming-CHCN", r"(d) forming, C4–C$_\alpha$"),
-          ("diene-34", "(e) diene, C3–C4"), ("dienophile", r"(f) dienophile, C$_\alpha$–C$_\beta$")]
+sys.path.insert(0, str(HERE.parent))
+from plotstyle import CHANNELS, WIDE, label, legend_above, plt, save, setup  # noqa: E402
+
+PANELS = [("forming-CH2", r"(a) C1--C$_\beta$"), ("diene-56", "(b) C1--C2"),
+          ("diene-45", "(c) C2--C3"), ("forming-CHCN", r"(d) C4--C$_\alpha$"),
+          ("diene-34", "(e) C3--C4"), ("dienophile", r"(f) C$_\alpha$--C$_\beta$")]
 
 
 def load():
@@ -33,28 +28,23 @@ def channels(M):
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
-    logging.getLogger("fontTools").setLevel(logging.WARNING)
+    setup()
     rows = load()
     s = np.array([r["s"] for r in rows])
-    plt.rcParams.update({"font.size": 8, "axes.linewidth": 0.6, "mathtext.fontset": "stix",
-                         "font.family": "STIXGeneral", "pdf.fonttype": 42})
-    fig, axes = plt.subplots(2, 3, figsize=(6.6, 3.9), sharex=True, sharey=True, layout="constrained")
+    fig, axes = plt.subplots(2, 3, figsize=(WIDE, 4.5), sharex=True, sharey=True, gridspec_kw=dict(wspace=0.06, hspace=0.07))
     for ax, (bond, title) in zip(axes.flat, PANELS):
         data = np.array([channels(r["bonds"][bond]["b1"]) for r in rows])
-        ax.axhline(0, color=MUTED, lw=0.5)
-        ax.axvline(0, color=MUTED, lw=0.6, ls=":")
-        for k, (label, color, style) in enumerate(SERIES):
-            ax.plot(s, data[:, k], color=color, ls=style, marker=MARK[k], ms=3, markevery=(1, 4), lw=1.2, label=label)
-        ax.set_title(title, loc="left", fontsize=8, color=INK)
-        ax.grid(axis="y", color="#e6e6e6", lw=0.5)
-        ax.set_axisbelow(True)
-        ax.spines[["top", "right"]].set_visible(False)
-    fig.supxlabel(r"reaction coordinate (amu$^{1/2}$ bohr)", fontsize=8)
-    fig.supylabel(r"$B^{(1)}_{AB}$", fontsize=8)
-    fig.legend(*axes.flat[0].get_legend_handles_labels(), loc="outside upper center", ncols=4, frameon=False)
-    for ext in ("pdf", "png"):
-        fig.savefig(HERE / f"diels-alder.{ext}", dpi=220)
+        ax.axvline(0, color="black", lw=1, ls=":", marker="")
+        for k, (name, color) in enumerate(CHANNELS):
+            ax.plot(s, data[:, k], color=color, markevery=(1, 4), label=name, clip_on=False, zorder=3)
+        label(ax, title)
+        ax.set(xlim=(s[0], s[-1]), ylim=(-0.25, 2.5))
+    for ax in axes[-1]:
+        ax.set_xlabel(r"$s$ (amu$^{1/2}\,$bohr)")
+    for ax in axes[:, 0]:
+        ax.set_ylabel(r"$B^{(1)}_{AB}$")
+    legend_above(fig, axes[0, 0], 4)
+    save(fig, HERE / "diels-alder")
     for name, i in (("reactants", 0), ("TS", int(np.argmin(np.abs(s)))), ("product", -1)):
         for bond, _ in PANELS:
             logging.info("%-9s %-13s total %.3f ss %.3f pp %.3f cross %.3f", name, bond,

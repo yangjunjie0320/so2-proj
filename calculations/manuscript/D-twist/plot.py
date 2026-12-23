@@ -4,16 +4,11 @@ import logging
 import sys
 from pathlib import Path
 
-import matplotlib
 import numpy as np
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-
 HERE = Path(__file__).resolve().parent
-INK, MUTED = "#191919", "#666666"
-SERIES = [("total", INK, "o"), (r"$(0,0)$", "#257de0", "s"), (r"$(1,1)$", "#f47230", "^"),
-          (r"$(0,1)+(1,0)$", "#00b894", "D")]
+sys.path.insert(0, str(HERE.parent))
+from plotstyle import CHANNELS, WIDE, label, legend_above, plt, save, setup  # noqa: E402
 
 
 def channels(M):
@@ -22,29 +17,20 @@ def channels(M):
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
-    logging.getLogger("fontTools").setLevel(logging.WARNING)
+    setup()
     rows = json.loads((HERE / "ethylene-cas12-forward.json").read_text())
     angle = [r["angle"] for r in rows]
     if angle != list(range(0, 91, 5)):
         raise ValueError(f"incomplete scan: {angle}")
-    plt.rcParams.update({"font.size": 8, "axes.linewidth": 0.6, "mathtext.fontset": "stix",
-                         "font.family": "STIXGeneral", "pdf.fonttype": 42})
-    fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.7), sharey=True, layout="constrained")
-    for ax, key, title in zip(axes, ("b1", "b2"), (r"(a) one-electron, $B^{(1)}_{AB}$", r"(b) two-electron, $B^{(2)}_{AB}$")):
+    fig, axes = plt.subplots(1, 2, figsize=(WIDE, 2.9), sharey=True, gridspec_kw=dict(wspace=0.08))
+    for ax, key, title in zip(axes, ("b1", "b2"), (r"(a) $B^{(1)}_{AB}$", r"(b) $B^{(2)}_{AB}$")):
         data = np.array([channels(r[key]) for r in rows])
-        ax.axhline(0, color=MUTED, lw=0.5)
-        for k, (label, color, marker) in enumerate(SERIES):
-            ax.plot(angle, data[:, k], color=color, marker=marker, ms=3.5, lw=1.2, label=label)
-        ax.set_title(title, loc="left", fontsize=8, color=INK)
-        ax.set_xlabel("torsion angle (degrees)")
-        ax.set_xticks(range(0, 91, 15))
-        ax.grid(axis="y", color="#e6e6e6", lw=0.5)
-        ax.set_axisbelow(True)
-        ax.spines[["top", "right"]].set_visible(False)
-    axes[0].set_ylabel("bond order")
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncols=4, frameon=False)
-    for ext in ("pdf", "png"):
-        fig.savefig(HERE / f"ethylene-torsion.{ext}", dpi=220)
+        for k, (name, color) in enumerate(CHANNELS):
+            ax.plot(angle, data[:, k], color=color, label=name, clip_on=False, zorder=3)
+        label(ax, title)
+        ax.set(xlabel="Torsion angle (degrees)", xlim=(0, 90), ylim=(-0.5, 2.5), xticks=range(0, 91, 15))
+    axes[0].set_ylabel("Bond order")
+    legend_above(fig, axes[0], 4)
+    save(fig, HERE / "ethylene-torsion")
     r = rows[-1]
     logging.info("90 deg: B1 %s; B2 %s", np.round(channels(r["b1"]), 4), np.round(channels(r["b2"]), 4))
